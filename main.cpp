@@ -51,7 +51,7 @@ static void find(){
   if(game&&IsWindow(game)&&hk)return; drop(); HWND h=0; EnumWindows(en,(LPARAM)&h);
   if(!h){st(L"Oyun bekleniyor. Kingdom Two Crowns'u aç.",0);return;}
   hk=SetWindowsHookExW(WH_GETMESSAGE,proc,dll,GetWindowThreadProcessId(h,0));
-  if(!hk){st(L"Bağlanılamadı. Programı yönetici olarak çalıştır.",2);return;} game=h; ready(); }
+  if(!hk){st(L"Oyuna bağlanılamadı. Oyunu ve programı yeniden aç.",2);return;} game=h; ready(); }
 static void go(int k){ find(); if(game){ sent=GetTickCount()|1; PostMessageW(game,ms,MAKEWPARAM(amount[k],k),(LPARAM)win);} else snd(21); }
 static const wchar_t*IK[10]={L"F_Tusu",L"Miktar",L"ElmasTusu",L"ElmasMiktar",L"Ses",L"YavasTusu",L"HizliTusu",L"EnerjiTusu",L"BinekHizi",L"SinirsizEnerji"}; static int*IV[10]={&fk[0],&amount[0],&fk[1],&amount[1],&vol,&fk[2],&fk[3],&fk[4],&speed,&sta};
 static void save(){ wchar_t t[16]; for(int i=0;i<10;i++){wsprintfW(t,L"%d",*IV[i]); WritePrivateProfileStringW(L"Ayar",IK[i],t,ini);} }
@@ -156,6 +156,8 @@ int WINAPI wWinMain(HINSTANCE hi,HINSTANCE,PWSTR,int){
   { typedef UINT(WINAPI*G)(HWND); typedef BOOL(WINAPI*A)(LPRECT,DWORD,BOOL,DWORD,UINT); HMODULE u=GetModuleHandleW(L"user32.dll"); G g=(G)(void*)GetProcAddress(u,"GetDpiForWindow"); A a=(A)(void*)GetProcAddress(u,"AdjustWindowRectExForDpi"); if(g&&g(win))D=g(win);
     RECT r={0,0,MulDiv(W0,D,96),MulDiv(H0,D,96)}; if(!a||!a(&r,sty,0,0,D))AdjustWindowRect(&r,sty,0); SetWindowPos(win,0,0,0,r.right-r.left,r.bottom-r.top,SWP_NOMOVE|SWP_NOZORDER); }
   if(HMODULE dw=LoadLibraryW(L"dwmapi.dll")){ typedef HRESULT(WINAPI*F)(HWND,DWORD,LPCVOID,DWORD); F f=(F)(void*)GetProcAddress(dw,"DwmSetWindowAttribute"); if(f){BOOL t=1;f(win,20,&t,4);COLORREF c=RGB(17,26,33);f(win,35,&c,4);} }
+  // Yonetici olarak calisirken, normal yetkiyle calisan oyundan gelen cevap mesajina izin ver
+  { typedef BOOL(WINAPI*C)(HWND,UINT,DWORD,void*); C c=(C)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"ChangeWindowMessageFilterEx"); if(c)c(win,mr,1,0); }
   if(HANDLE t=CreateThread(0,0,updthread,0,0,0))CloseHandle(t);
   find(); SetTimer(win,1,1000,0); SetTimer(win,2,30,0); ShowWindow(win,SW_SHOW); SetFocus(win);
   MSG m; while(GetMessageW(&m,0,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}

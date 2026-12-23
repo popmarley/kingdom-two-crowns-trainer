@@ -31,17 +31,15 @@
 |---|---|
 | İşletim sistemi | **Şu an yalnızca Windows** (64 bit) |
 | Oyun | Kingdom Two Crowns, Steam sürümü |
-| Yetki | Program **yönetici olarak çalıştırılmalıdır** |
+| Yetki | **Yönetici izni gereklidir**, program açılışta kendisi ister |
 
 macOS, Linux, Steam Deck ve konsol sürümleri desteklenmez.
 
 ## Kurulum
 
 1. [Releases](https://github.com/popmarley/kingdom-two-crowns-trainer/releases/latest) sayfasından `KingdomAltin.exe` dosyasını indir.
-2. Dosyaya sağ tıkla ve **Yönetici olarak çalıştır** seçeneğini seç.
+2. Dosyayı aç. Windows yönetici izni sorduğunda **Evet** seçeneğini seç.
 3. Oyunu aç ve bir adaya gir. Pencerede "Oyun bağlı" yazısını gördüğünde tuşlar hazırdır.
-
-Her seferinde sağ tıklamamak için: dosyaya sağ tıkla → Özellikler → Uyumluluk → **Bu programı yönetici olarak çalıştır**.
 
 ## Varsayılan tuşlar
 
@@ -91,7 +89,7 @@ sh derle.sh
 Sürüm 1.5 `KingdomAltin.exe` SHA-256:
 
 ```
-cd136992b3c38a4c3e281aa6d932282cab3eee6080e402dea3aeebce4129aeb0
+2434db5c316ee8bccf253939d49c12c55b3f7fc5e3bdbb05dd449325334b41a7
 ```
 
 ## Yasal uyarı
