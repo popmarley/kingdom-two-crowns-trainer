@@ -4,10 +4,12 @@
 
 # Kingdom Two Crowns Trainer
 
-Altın, elmas ve binek için hafif, Türkçe arayüzlü trainer
+**Türkçe** | [English](README.en.md)
+
+Altın, elmas ve binek için hafif, Türkçe ve İngilizce arayüzlü trainer
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2064--bit-0078D6)
-![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.5-F2B83B)
+![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.6-F2B83B)
 ![Oyun](https://img.shields.io/badge/oyun-Steam%20s%C3%BCr%C3%BCm%C3%BC-1b2838)
 
 [**Son sürümü indir**](https://github.com/popmarley/kingdom-two-crowns-trainer/releases/latest)
@@ -22,6 +24,7 @@ Altın, elmas ve binek için hafif, Türkçe arayüzlü trainer
 - **Binek hızı:** %50 ile %300 arasında ayarlanır.
 - **Bitmeyen binek enerjisi:** Tek tuşla açılıp kapanır.
 - **Değiştirilebilir tuşlar:** F1–F12 arasından seçilir, ayarlar kaydedilir.
+- **Türkçe ve İngilizce:** Dil, penceredeki TR / EN düğmesiyle değiştirilir. İlk açılışta Windows diline göre seçilir.
 - **Sesli geri bildirim:** Ses seviyesi ayarlanabilir veya kapatılabilir.
 - **Sürüm kontrolü:** Yeni sürüm çıktığında pencerede haber verir.
 
@@ -86,10 +89,10 @@ sh derle.sh
 
 ## Dosya doğrulama
 
-Sürüm 1.5 `KingdomTwoCrownsTrainer.exe` SHA-256:
+Sürüm 1.6 `KingdomTwoCrownsTrainer.exe` SHA-256:
 
 ```
-f1a1f1e62a2c9d4875399428002dc01a78adcc26bceb10c6a53433dc210450ed
+39641883fb6a4e86156a49dcaf1fd6df2a4b7238a3e25b4c650b3a5960763d1e
 ```
 
 ## Yasal uyarı
