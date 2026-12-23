@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="icon.png" width="96" alt="Kingdom Altın simgesi">
+<img src="icon.png" width="96" alt="Program simgesi">
 
 # Kingdom Two Crowns Trainer
 
-**Kingdom Altın**: altın, elmas ve binek için hafif, Türkçe arayüzlü trainer
+Altın, elmas ve binek için hafif, Türkçe arayüzlü trainer
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2064--bit-0078D6)
 ![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.5-F2B83B)
@@ -37,7 +37,7 @@ macOS, Linux, Steam Deck ve konsol sürümleri desteklenmez.
 
 ## Kurulum
 
-1. [Releases](https://github.com/popmarley/kingdom-two-crowns-trainer/releases/latest) sayfasından `KingdomAltin.exe` dosyasını indir.
+1. [Releases](https://github.com/popmarley/kingdom-two-crowns-trainer/releases/latest) sayfasından `KingdomTwoCrownsTrainer.exe` dosyasını indir.
 2. Dosyayı aç. Windows yönetici izni sorduğunda **Evet** seçeneğini seç.
 3. Oyunu aç ve bir adaya gir. Pencerede "Oyun bağlı" yazısını gördüğünde tuşlar hazırdır.
 
@@ -86,10 +86,10 @@ sh derle.sh
 
 ## Dosya doğrulama
 
-Sürüm 1.5 `KingdomAltin.exe` SHA-256:
+Sürüm 1.5 `KingdomTwoCrownsTrainer.exe` SHA-256:
 
 ```
-2434db5c316ee8bccf253939d49c12c55b3f7fc5e3bdbb05dd449325334b41a7
+f1a1f1e62a2c9d4875399428002dc01a78adcc26bceb10c6a53433dc210450ed
 ```
 
 ## Yasal uyarı

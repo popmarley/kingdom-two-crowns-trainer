@@ -1,4 +1,5 @@
-// Oyunun icinde calisan kisim: sadece istenince keseyi doldurur
+// Oyunun icine yalnizca bir istek suresince girer: keseyi doldurur ya da binek alanlarinin yerini soyler.
+// Is bitince KingdomTwoCrownsTrainer.exe bu parcayi hemen cikarir; oyun kapanirken icinde hicbir sey kalmaz.
 #include <windows.h>
 #include <string.h>
 typedef void *P;
@@ -6,11 +7,11 @@ typedef void *P;
 #define A(r,n,...) static r(*n)(__VA_ARGS__);
 A(P,domain_get,void) A(P*,domain_get_assemblies,P,size_t*) A(P,assembly_get_image,P) A(const char*,image_get_name,P)
 A(P,class_from_name,P,const char*,const char*) A(P,class_get_parent,P) A(P,class_get_method_from_name,P,const char*,int)
-A(P,class_get_field_from_name,P,const char*) A(void,field_get_value,P,P,P) A(void,field_set_value,P,P,P) A(void,field_static_set_value,P,P) A(void,field_static_get_value,P,P) A(P,class_get_static_field_data,P) A(P,runtime_invoke,P,P,P*,P*) A(P,object_unbox,P) A(P,thread_current,void)
+A(P,class_get_field_from_name,P,const char*) A(void,field_get_value,P,P,P) A(size_t,field_get_offset,P) A(P,field_get_parent,P) A(void,field_static_get_value,P,P) A(P,class_get_static_field_data,P) A(P,runtime_invoke,P,P,P*,P*) A(P,object_unbox,P) A(P,thread_current,void)
 static int api(HMODULE g){
 #define G(n) if(!(n=(P)GetProcAddress(g,"il2cpp_" #n))){return 0;}
   G(domain_get)G(domain_get_assemblies)G(assembly_get_image)G(image_get_name)G(class_from_name)G(class_get_parent)G(class_get_method_from_name)
-  G(class_get_field_from_name)G(field_get_value)G(field_set_value)G(field_static_set_value)G(field_static_get_value)G(class_get_static_field_data)G(runtime_invoke)G(object_unbox)G(thread_current) return 1; }
+  G(class_get_field_from_name)G(field_get_value)G(field_get_offset)G(field_get_parent)G(field_static_get_value)G(class_get_static_field_data)G(runtime_invoke)G(object_unbox)G(thread_current) return 1; }
 static P cManagers,cKingdom,cPlayer,cWallet,cInst,fInst,mGet,mSet,mGet2,mSet2,fMover,fMul,fSteed,fSta,fTired,fInf,cMover,cSteed,fKingdom,fP[2],fLocal,fWallet;
 static P meth(P c,const char*n,int k){ for(;c;c=class_get_parent(c)){P m=class_get_method_from_name(c,n,k); if(m)return m;} return 0; }
 static int resolve(void){
@@ -46,28 +47,24 @@ static int fill(int kind,int amount,int*out){ P mG,mS;
   return ok?0:1;
 }
 
-// --- binek: hiz carpani ve enerji. Altin/elmastan bagimsiz, alan yoksa sadece bu kisim calismaz
-static int resolve2(void){ static int r; if(r)return r>0; P img=0; size_t n=0; P*a=domain_get_assemblies(domain_get(),&n);
+// --- binek alanlarinin yeri. Degerleri KingdomTwoCrownsTrainer.exe disaridan okuyup yazar
+typedef struct{ DWORD64 inst,inf; int kingdom,p[2],local,mover,mul,steed,sta,tired,boyut; } YER; static YER yer;
+static int locate(void){
+  if(!mSet){HMODULE g=GetModuleHandleW(L"GameAssembly.dll"); if(!g||!api(g))return 2;} if(!thread_current())return 3; if(!resolve())return 2;
+  P img=0; size_t n=0; P*a=domain_get_assemblies(domain_get(),&n);
   for(size_t i=0;i<n;i++){P q=assembly_get_image(a[i]); if(q&&!strcmp(image_get_name(q),"Assembly-CSharp.dll"))img=q;}
-  r=-1; if(!img)return 0;
+  if(!img)return 2;
+#undef C
+#undef F
+#define C(v,n) if(!(v=class_from_name(img,"",n)))return 2;
+#define F(v,c,n) if(!(v=class_get_field_from_name(c,n)))return 2;
   C(cMover,"Mover")C(cSteed,"Steed")F(fMover,cPlayer,"<mover>k__BackingField")F(fMul,cMover,"_multiplier")F(fSteed,cPlayer,"_steed")
-  F(fSta,cSteed,"<Stamina>k__BackingField")F(fTired,cSteed,"_tiredTimer")F(fInf,cPlayer,"DebugInfiniteStamina") r=1; return 1; }
-static struct{P mv;float base,last;} sp[2]; static int infOn;
-static int ride(int pct,int sta){
-  if(!mSet){HMODULE g=GetModuleHandleW(L"GameAssembly.dll"); if(!g||!api(g))return 2;} if(!thread_current())return 3; if(!resolve()||!resolve2())return 2;
-  P ex=0,m=inst(),k=0; if(!alive(m))return 1; field_get_value(m,fKingdom,&k); if(!alive(k))return 1;
-  int ok=0;
-  for(int i=0;i<2;i++){ P p=0,v=0,s=0; field_get_value(k,fP[i],&p); if(!alive(p)){sp[i].mv=0;continue;}
-    unsigned char loc[8]={0}; field_get_value(p,fLocal,loc); if(!loc[0])continue; ok=1;
-    field_get_value(p,fMover,&v);
-    if(alive(v)&&(pct!=100||sp[i].mv==v)){ float c=1; field_get_value(v,fMul,&c); // oyun carpani degistirdiyse (orman, takviye) yeni taban odur
-      if(sp[i].mv!=v||c!=sp[i].last)sp[i].base=c; float w=sp[i].base*pct/100.f; if(w!=c)field_set_value(v,fMul,&w); sp[i].mv=pct==100?0:v; sp[i].last=w; }
-    field_get_value(p,fSteed,&s);
-    if(sta&&alive(s)){ float c=1,o=1,z=0; field_get_value(s,fSta,&c); if(c<1)field_set_value(s,fSta,&o); field_get_value(s,fTired,&c); if(c>0)field_set_value(s,fTired,&z); }
-  }
-  if(ok&&sta!=infOn){ unsigned char b[8]={(unsigned char)sta}; field_static_set_value(fInf,b); infOn=sta; }
-  return ok?0:1;
-}
+  F(fSta,cSteed,"<Stamina>k__BackingField")F(fTired,cSteed,"_tiredTimer")F(fInf,cPlayer,"DebugInfiniteStamina")
+  char*si=class_get_static_field_data(field_get_parent(fInst)),*sp=class_get_static_field_data(field_get_parent(fInf)); // alan ust sinifta tanimli olabilir
+  if(!si||!sp)return 1; // oyun henuz hazir degil
+#define O(f) ((int)field_get_offset(f))
+  yer=(YER){(DWORD64)(si+O(fInst)),(DWORD64)(sp+O(fInf)),O(fKingdom),{O(fP[0]),O(fP[1])},O(fLocal),O(fMover),O(fMul),O(fSteed),O(fSta),O(fTired),sizeof(YER)};
+  return 0; }
 // Yonetici nesnesini sadece bellekten oku: oyun kapanirken kod calistirmak cokmeye yol aciyordu
 static P inst(void){ P v=0; if(!class_get_static_field_data(cInst))return 0; field_static_get_value(fInst,&v); return v; }
 // Koruma: bu parca hata verirse oyunu cokertme, bir daha hicbir seye dokunma
@@ -78,12 +75,12 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS*e){ DWORD c=e->ExceptionRecord->Exce
   armed=0; dead=1; e->ContextRecord->Rip=(DWORD64)back; e->ContextRecord->Rsp=(DWORD64)(stk+sizeof stk-72)&~15ull; e->ContextRecord->Rsp-=8; return EXCEPTION_CONTINUE_EXECUTION; }
 static int __attribute__((noinline)) guarded(int ridef,int a,int b,int*out){
   static int r; static P h; if(dead)return 4; who=GetCurrentThreadId(); h=AddVectoredExceptionHandler(1,veh); if(!h)return 4;
-  if(__builtin_setjmp(jb)==0){ armed=1; r=ridef?ride(a,b):fill(a,b,out); armed=0; } else r=4;
+  if(__builtin_setjmp(jb)==0){ armed=1; r=ridef?locate():fill(a,b,out); armed=0; } else r=4;
   RemoveVectoredExceptionHandler(h); return r; }
 static UINT ms,mr,mt;
 __declspec(dllexport) LRESULT CALLBACK AltinHook(int n,WPARAM w,LPARAM l){
   MSG*m=(MSG*)l; if(!ms){ms=RegisterWindowMessageW(L"K2C_AltinDoldur");mr=RegisterWindowMessageW(L"K2C_AltinSonuc");mt=RegisterWindowMessageW(L"K2C_Binek");}
   if(n==HC_ACTION&&w==PM_REMOVE&&m->message==ms){ int c=0,k=HIWORD(m->wParam),r=guarded(0,k,LOWORD(m->wParam),&c); PostMessageW((HWND)m->lParam,mr,MAKEWPARAM(r,k),c); m->message=WM_NULL; }
-  if(n==HC_ACTION&&w==PM_REMOVE&&m->message==mt){ int r=guarded(1,LOWORD(m->wParam),HIWORD(m->wParam),0); PostMessageW((HWND)m->lParam,mr,MAKEWPARAM(10+r,0),m->wParam); m->message=WM_NULL; }
+  if(n==HC_ACTION&&w==PM_REMOVE&&m->message==mt){ int r=guarded(1,0,0,0); PostMessageW((HWND)m->lParam,mr,MAKEWPARAM(10+r,0),(LPARAM)&yer); m->message=WM_NULL; }
   return CallNextHookEx(0,n,w,l); }
 BOOL WINAPI DllMain(HINSTANCE i,DWORD r,P x){ return TRUE; }

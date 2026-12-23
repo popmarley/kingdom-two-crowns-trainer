@@ -20,7 +20,7 @@
 #include <string.h>
 using namespace Gdiplus;
 #define VER L"1.5"
-static HWND win; static HWND game; static HHOOK hk; static HMODULE dll; static HOOKPROC proc; static UINT ms,mr,mt; static int speed=100,sta,applied,pend; static DWORD tickAt;
+static HWND win; static HWND game; static HHOOK hk; static HMODULE dll; static HOOKPROC proc; static UINT ms,mr,mt; static int speed=100,sta;
 static wchar_t ini[MAX_PATH],dp[MAX_PATH],stat_[160]; static int was[5],fk[5]={6,7,8,9,10},amount[2]={40,10},vol=60,hot=-1,down=-1,capt=-1,edit=-1,fresh,about,okst; static DWORD sent; static int D=96; static Image*icon;
 enum{B_MINUS,B_NUM,B_PLUS,B_KEY,B_GO, B2=5, B_INFO=10,B_VOL,B_CLOSE,B_SM,B_SP,B_KS,B_KF,B_KE,B_TOG,B_LINK,B_UPD,B_N};
 #define ROW(y) RectF(124,y+17,30,30),RectF(156,y+15,50,34),RectF(208,y+17,30,30),RectF(252,y+13,56,38),RectF(318,y+14,70,36)
@@ -35,7 +35,7 @@ static void st(const wchar_t*t,int k){ if(lstrcmpW(stat_,t)||okst!=k){lstrcpynW(
 static wchar_t newver[16]; static int updst; // 0 bilinmiyor, 1 guncel, 2 yeni surum var
 static int vercmp(const wchar_t*a,const wchar_t*b){ for(int i=0;i<4;i++){ int x=0,y=0; while(*a>='0'&&*a<='9')x=x*10+*a++-'0'; while(*b>='0'&&*b<='9')y=y*10+*b++-'0'; if(x!=y)return x<y?-1:1; if(*a=='.')a++; if(*b=='.')b++; } return 0; }
 static DWORD WINAPI updthread(LPVOID){ static char buf[65536]; DWORD n=0,k=0,code=0,cl=sizeof code; int ok=0;
-  HINTERNET s=WinHttpOpen(L"KingdomAltin/" VER,WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,0,0,0),c=0,r=0; if(s){ WinHttpSetTimeouts(s,5000,5000,5000,8000); c=WinHttpConnect(s,UPD_HOST,UPD_PORT,0); }
+  HINTERNET s=WinHttpOpen(L"KingdomTwoCrownsTrainer/" VER,WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,0,0,0),c=0,r=0; if(s){ WinHttpSetTimeouts(s,5000,5000,5000,8000); c=WinHttpConnect(s,UPD_HOST,UPD_PORT,0); }
   if(c)r=WinHttpOpenRequest(c,L"GET",L"/repos/popmarley/kingdom-two-crowns-trainer/releases/latest",0,0,0,UPD_FLAG);
   if(r&&WinHttpSendRequest(r,L"Accept: application/vnd.github+json\r\n",(DWORD)-1,0,0,0,0)&&WinHttpReceiveResponse(r,0)&&WinHttpQueryHeaders(r,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,0,&code,&cl,0)&&code==200){ while(n<sizeof buf-1&&WinHttpReadData(r,buf+n,sizeof buf-1-n,&k)&&k)n+=k; ok=1; }
   buf[n]=0; if(r)WinHttpCloseHandle(r); if(c)WinHttpCloseHandle(c); if(s)WinHttpCloseHandle(s); if(!ok)return 0;
@@ -46,17 +46,46 @@ static int isgame(HWND h){ wchar_t c[64],p[MAX_PATH]; DWORD pid,n=MAX_PATH; if(!
   int ok=QueryFullProcessImageNameW(q,0,p,&n); CloseHandle(q); return ok&&!lstrcmpiW(PathFindFileNameW(p),L"KingdomTwoCrowns.exe"); }
 static BOOL CALLBACK en(HWND h,LPARAM l){ if(isgame(h)){*(HWND*)l=h;return FALSE;} return TRUE; }
 static void ready(){ wchar_t t[160]; lstrcpyW(t,L"Oyun bağlı, tuşlar hazır."); st(t,1); }
-static void drop(){ if(hk&&applied&&IsWindow(game)){PostMessageW(game,mt,MAKEWPARAM(100,0),0);Sleep(200);} applied=pend=0; if(hk){UnhookWindowsHookEx(hk);hk=0; if(IsWindow(game))PostMessageW(game,WM_NULL,0,0);} game=0; }
+#ifdef TANI // yalnizca deneme surumu: oyun kapanirken ne oldugunu KingdomAltin_kayit.txt dosyasina yazar
+#include <stdio.h>
+static void kayit(const char*f,...){ wchar_t p[MAX_PATH]; lstrcpyW(p,ini); PathRemoveFileSpecW(p); PathAppendW(p,L"KingdomAltin_kayit.txt"); FILE*o=_wfopen(p,L"a"); if(!o)return; SYSTEMTIME t; GetLocalTime(&t); fprintf(o,"%02d:%02d:%02d.%03d ",t.wHour,t.wMinute,t.wSecond,t.wMilliseconds); va_list v; va_start(v,f); vfprintf(o,f,v); va_end(v); fputc(10,o); fclose(o); }
+static DWORD WINAPI izle(LPVOID x){ HANDLE q=(HANDLE)x; HWND h=game; int w=1,g=0; DWORD gone=0; for(;;){ if(WaitForSingleObject(q,50)!=WAIT_TIMEOUT)break; int a=IsWindow(h)!=0,b=a&&IsHungAppWindow(h); if(a!=w){w=a;gone=GetTickCount();kayit("oyun penceresi %s",a?"var":"kapandi");} if(b!=g){g=b;kayit("oyun %s",b?"YANIT VERMIYOR":"yanit veriyor");} if(gone&&GetTickCount()-gone>30000){gone=0;kayit("pencere kapandi ama oyun 30 sn sonra hala calisiyor");} }
+  DWORD c=0; GetExitCodeProcess(q,&c); kayit("oyun bitti, cikis kodu 0x%08lX",c); CloseHandle(q); return 0; }
+#define KAYIT(...) kayit(__VA_ARGS__)
+#else
+#define KAYIT(...) ((void)0)
+#endif
+// --- Oyuna baglanti. Oyunun icindeki parca (hook.dll) yalnizca bir istek suresince durur, cevap gelince cikar.
+static HANDLE gp; static DWORD yerAt; static int yerTry;
+static void unhook(){ if(hk){ KAYIT("parca cikarildi");UnhookWindowsHookEx(hk);hk=0; if(IsWindow(game))PostMessageW(game,WM_NULL,0,0);} }
+static int hook(){ if(!hk)KAYIT("parca giriyor"); if(!hk)hk=SetWindowsHookExW(WH_GETMESSAGE,proc,dll,GetWindowThreadProcessId(game,0)); return hk!=0; }
+// --- Binek: oyunun disindan okunup yazilir, oyunun kodu calistirilmaz. Okuma basarisizsa (oyun kapaniyor) hicbir sey yapilmaz.
+struct YER{ DWORD64 inst,inf; int kingdom,p[2],local,mover,mul,steed,sta,tired,boyut; }; static YER yer; static struct{DWORD64 mv;float base,last;} sp[2]; static int infOn;
+static int rd(DWORD64 a,void*v,SIZE_T n){ SIZE_T k=0; return a>0xffff&&ReadProcessMemory(gp,(void*)a,v,n,&k)&&k==n; }
+static int wr(DWORD64 a,const void*v,SIZE_T n){ SIZE_T k=0; return WriteProcessMemory(gp,(void*)a,v,n,&k)&&k==n; }
+static DWORD64 obj(DWORD64 a){ DWORD64 o=0,c=0; return rd(a,&o,8)&&rd(o+16,&c,8)&&c?o:0; } // silinmis nesnelerde c sifirdir
+static int ride(int pct,int en){ DWORD64 m,k; if(!(m=obj(yer.inst))||!(k=obj(m+yer.kingdom)))return 0; int ok=0;
+  for(int i=0;i<2;i++){ DWORD64 p=obj(k+yer.p[i]),v,s; if(!p){sp[i].mv=0;continue;} BYTE loc=0; if(!rd(p+yer.local,&loc,1)||!loc)continue; ok=1; // online'da sadece kendi karakterin
+    v=obj(p+yer.mover); float c; if(v&&(pct!=100||sp[i].mv==v)&&rd(v+yer.mul,&c,4)){ // oyun carpani degistirdiyse (orman, takviye) yeni taban odur
+      if(sp[i].mv!=v||c!=sp[i].last)sp[i].base=c; float w=sp[i].base*pct/100.f; if(w!=c)wr(v+yer.mul,&w,4); sp[i].mv=pct==100?0:v; sp[i].last=w; }
+    s=en?obj(p+yer.steed):0; if(s){ float o=1,z=0; if(rd(s+yer.sta,&c,4)&&c<1)wr(s+yer.sta,&o,4); if(rd(s+yer.tired,&c,4)&&c>0)wr(s+yer.tired,&z,4); } }
+  if(ok&&en!=infOn){ BYTE b=(BYTE)en; if(wr(yer.inf,&b,1))infOn=en; } return ok; }
+static void drop(){ if(gp&&yer.inst&&IsWindow(game))ride(100,0); unhook(); if(gp)CloseHandle(gp); gp=0; game=0; sent=0; yer=YER(); yerAt=0; yerTry=0; infOn=0; sp[0].mv=sp[1].mv=0; }
 static void find(){
-  if(game&&IsWindow(game)&&hk)return; drop(); HWND h=0; EnumWindows(en,(LPARAM)&h);
+  if(game&&IsWindow(game)&&gp)return; drop(); HWND h=0; EnumWindows(en,(LPARAM)&h);
   if(!h){st(L"Oyun bekleniyor. Kingdom Two Crowns'u aç.",0);return;}
-  hk=SetWindowsHookExW(WH_GETMESSAGE,proc,dll,GetWindowThreadProcessId(h,0));
-  if(!hk){st(L"Oyuna bağlanılamadı. Oyunu ve programı yeniden aç.",2);return;} game=h; ready(); }
-static void go(int k){ find(); if(game){ sent=GetTickCount()|1; PostMessageW(game,ms,MAKEWPARAM(amount[k],k),(LPARAM)win);} else snd(21); }
+  DWORD pid=0; GetWindowThreadProcessId(h,&pid); gp=OpenProcess(PROCESS_VM_READ|PROCESS_VM_WRITE|PROCESS_VM_OPERATION,0,pid);
+  if(!gp){st(L"Oyuna bağlanılamadı. Oyunu ve programı yeniden aç.",2);return;} game=h; ready(); KAYIT("oyuna baglandi, hiz %d enerji %d",speed,sta);
+#ifdef TANI
+  if(HANDLE q=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,0,pid))CloseHandle(CreateThread(0,0,izle,q,0,0));
+#endif
+}
+static void go(int k){ find(); if(game&&hook()){ sent=GetTickCount()|1; PostMessageW(game,ms,MAKEWPARAM(amount[k],k),(LPARAM)win);} else snd(21); }
 static const wchar_t*IK[10]={L"F_Tusu",L"Miktar",L"ElmasTusu",L"ElmasMiktar",L"Ses",L"YavasTusu",L"HizliTusu",L"EnerjiTusu",L"BinekHizi",L"SinirsizEnerji"}; static int*IV[10]={&fk[0],&amount[0],&fk[1],&amount[1],&vol,&fk[2],&fk[3],&fk[4],&speed,&sta};
 static void save(){ wchar_t t[16]; for(int i=0;i<10;i++){wsprintfW(t,L"%d",*IV[i]); WritePrivateProfileStringW(L"Ayar",IK[i],t,ini);} }
 static void setamt(int k,int v){ amount[k]=v<1?1:v>1000?1000:v; inv(); }
-static void tick(){ if(!game||!hk||!IsWindowVisible(game)||!(speed!=100||sta||applied))return; if(pend&&GetTickCount()-tickAt<2000)return; pend=1; tickAt=GetTickCount(); PostMessageW(game,mt,MAKEWPARAM(speed,sta),(LPARAM)win); }
+static void tick(){ int want=speed!=100||sta; if(!game||!gp||!IsWindowVisible(game)||!(want||infOn||sp[0].mv||sp[1].mv))return;
+  if(yer.inst){ride(speed,sta);return;} DWORD t=GetTickCount(); if(yerTry>=10||(yerAt&&t-yerAt<2000))return; yerAt=t|1; if(hook())PostMessageW(game,mt,0,(LPARAM)win); }
 static void setspeed(int v,int say){ speed=v<50?50:v>300?300:v; if(say){ wchar_t t[64]; wsprintfW(t,speed==100?L"Binek hızı normal.":L"Binek hızı %%%d.",speed); st(t,1); snd(20);} save(); inv(); }
 static void setsta(int v){ sta=v; st(v?L"Bitmeyen enerji açık.":L"Bitmeyen enerji kapalı.",1); snd(20); save(); inv(); }
 static void endedit(){ if(edit>=0){ if(amount[edit]<1)amount[edit]=1; edit=-1; save(); inv(); } }
@@ -87,11 +116,11 @@ static void row(Graphics&g,int k,float y){ int b=k*B2; Color ln=LINE; wchar_t t[
 static void scene(Graphics&g){ Color ln=LINE;
   if(about){
     if(icon)g.DrawImage(icon,RectF(172,84,76,76));
-    txt(g,L"Kingdom Altın",RectF(0,172,420,32),23,1,TX,1); txt(g,updst==1?L"Sürüm " VER L" (güncel)":L"Sürüm " VER,RectF(0,205,420,22),14,0,DIM,1); txt(g,L"Geliştirici: Pop Marley",RectF(0,240,420,24),15,0,TX,1);
+    txt(g,L"Kingdom Two Crowns Trainer",RectF(0,172,420,32),23,1,TX,1); txt(g,updst==1?L"Sürüm " VER L" (güncel)":L"Sürüm " VER,RectF(0,205,420,22),14,0,DIM,1); txt(g,L"Geliştirici: Pop Marley",RectF(0,240,420,24),15,0,TX,1);
     { Color c=hot==B_LINK?Color(255,160,214,255):Color(255,110,182,240); txt(g,L"github.com/popmarley",R[B_LINK],15,0,c,1); if(hot==B_LINK){Pen p(c,1);g.DrawLine(&p,138.f,290.f,282.f,290.f);} }
     box(g,R[B_CLOSE],10,down==B_CLOSE?LINE:hot==B_CLOSE?BTNH:BTN); txt(g,L"Kapat",R[B_CLOSE],14.5f,1,TX,1); return; }
   if(icon)g.DrawImage(icon,RectF(20,18,42,42));
-  txt(g,L"Kingdom Altın",RectF(74,16,260,25),18.5f,1,TX); txt(g,L"Altın, elmas ve binek",RectF(74,39,260,20),13,0,DIM);
+  txt(g,L"Kingdom Two Crowns Trainer",RectF(74,17,288,25),17.5f,1,TX); txt(g,L"Altın, elmas ve binek",RectF(74,39,260,20),13,0,DIM);
   { RectF r=R[B_INFO]; Color c=hot==B_INFO?TX:DIM; Pen p(c,1.6f); g.DrawEllipse(&p,r.X+5,r.Y+5,22.f,22.f); SolidBrush b(c); g.FillEllipse(&b,r.X+14.6f,r.Y+10,2.8f,2.8f); Pen q(c,2.1f); g.DrawLine(&q,r.X+16,r.Y+14.8f,r.X+16,r.Y+21.5f); }
   if(updst==2){ wchar_t t[40]; box(g,R[B_UPD],14,hot==B_UPD?GOLD2:GOLD); wsprintfW(t,L"Yeni sürüm: %s",newver); txt(g,t,R[B_UPD],12.5f,1,INK,1); }
   row(g,0,80); row(g,1,152); ridepanel(g);
@@ -116,14 +145,14 @@ static int keyof(int i){ return i==B_KS?2:i==B_KF?3:i==B_KE?4:i>=0&&i<10&&i%B2==
 static void setkey(int k,int f){ for(int j=0;j<5;j++)if(j!=k&&fk[j]==f)fk[j]=fk[k]; fk[k]=f; for(int j=0;j<5;j++)was[j]=1; capt=-1; save(); if(game)ready(); inv(); }
 static int isbtn(int i,int a){ return i>=0&&i<10&&i%B2==a; }
 static LRESULT CALLBACK wp(HWND h,UINT m,WPARAM w,LPARAM l){
-  if(mr&&m==mr){ wchar_t t[160]; int c=LOWORD(w),k=HIWORD(w); if(c>=10){ pend=0; if(c==10)applied=(DWORD)l!=(DWORD)MAKEWPARAM(100,0); else if(c==12&&okst!=2)st(L"Binek ayarı bu oyun sürümünde çalışmıyor.",2); return 0; } sent=0; if(c==0){wsprintfW(t,k?L"Doldu. Kesende %d elmas var.":L"Doldu. Kesende %d altın var.",(int)l);st(t,1);snd(20);}
+  if(mr&&m==mr){ wchar_t t[160]; int c=LOWORD(w),k=HIWORD(w); KAYIT("cevap %d",c); if(c>=10){ if(c==10&&gp){ YER y; if(rd((DWORD64)l,&y,sizeof y)&&y.boyut==sizeof y)yer=y; KAYIT("binek yeri %s, ride=%d",yer.inst?"alindi":"ALINAMADI",yer.inst?ride(speed,sta):-1); } else if((c==12||c==14)&&++yerTry==10)st(L"Binek ayarı bu oyun sürümünde çalışmıyor.",2); if(!sent)unhook(); return 0; } sent=0; unhook(); if(c==0){wsprintfW(t,k?L"Doldu. Kesende %d elmas var.":L"Doldu. Kesende %d altın var.",(int)l);st(t,1);snd(20);}
     else {st(c==1?L"Önce bir adaya gir, sonra tekrar bas.":c==4?L"Oyunla bağlantı koptu. Oyunu yeniden başlat.":L"Bu oyun sürümü desteklenmiyor.",2);snd(21);} return 0; }
   switch(m){
   case WM_PAINT:{PAINTSTRUCT p;HDC d=BeginPaint(h,&p);paint(d);EndPaint(h,&p);return 0;}
   case WM_ERASEBKGND:return 1;
   case WM_UPD: lstrcpynW(newver,(wchar_t*)l,16); updst=vercmp(VER,newver)<0?2:1; inv(); return 0;
   case WM_DPICHANGED:{ D=LOWORD(w); RECT*r=(RECT*)l; SetWindowPos(h,0,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE); inv(); return 0; }
-  case WM_TIMER: if(w==1){ find(); if(sent&&GetTickCount()-sent>4000){sent=0;snd(21);st(L"Oyundan yanıt gelmedi. İkisini de yeniden aç.",2);} }
+  case WM_TIMER: if(w==1){ find(); if(hk&&!sent&&GetTickCount()-yerAt>1500)unhook(); if(sent&&GetTickCount()-sent>4000){sent=0;unhook();snd(21);st(L"Oyundan yanıt gelmedi. İkisini de yeniden aç.",2);} }
     else if(w==2){ tick(); for(int k=0;k<5;k++){int d=(GetAsyncKeyState(VK_F1+fk[k]-1)&0x8000)!=0; if(d&&!was[k]&&capt<0&&game&&GetForegroundWindow()==game){ if(k<2)go(k); else if(k==4)setsta(!sta); else setspeed(speed+(k==3?10:-10),1); } was[k]=d;} }
     else if(w==3){ SetTimer(h,3,70,0); if(down==hot&&(down==B_SM||down==B_SP))setspeed(speed+(down==B_SP?10:-10),0); else if(down>=0&&down<10&&down==hot)setamt(down/B2,amount[down/B2]+(isbtn(down,B_PLUS)?1:-1)); } return 0;
   case WM_MOUSEMOVE:{ if(down==B_VOL){setvol(l);return 0;} int i=hit(l); if(i!=hot){hot=i;inv();} TRACKMOUSEEVENT t={sizeof t,TME_LEAVE,h,0};TrackMouseEvent(&t);return 0;}
@@ -144,7 +173,7 @@ static int unpack(){ HRSRC r=FindResourceW(0,MAKEINTRESOURCEW(10),(LPCWSTR)RT_RC
   dll=LoadLibraryW(dp); proc=dll?(HOOKPROC)(void*)GetProcAddress(dll,"AltinHook"):0; return proc!=0; }
 int WINAPI wWinMain(HINSTANCE hi,HINSTANCE,PWSTR,int){
   CreateMutexW(0,0,L"KingdomAltinTek"); if(GetLastError()==ERROR_ALREADY_EXISTS){HWND o=FindWindowW(L"KingdomAltin",0); if(o){ShowWindow(o,SW_RESTORE);SetForegroundWindow(o);} return 0;}
-  if(!unpack()){MessageBoxW(0,L"Program başlatılamadı. Antivirüs engellemiş olabilir.",L"Kingdom Altın",MB_ICONERROR);return 1;}
+  if(!unpack()){MessageBoxW(0,L"Program başlatılamadı. Antivirüs engellemiş olabilir.",L"Kingdom Two Crowns Trainer",MB_ICONERROR);return 1;}
   GetModuleFileNameW(0,ini,MAX_PATH); PathRenameExtensionW(ini,L".ini"); ms=RegisterWindowMessageW(L"K2C_AltinDoldur"); mr=RegisterWindowMessageW(L"K2C_AltinSonuc"); mt=RegisterWindowMessageW(L"K2C_Binek");
   ULONG_PTR tk; GdiplusStartupInput gi; GdiplusStartup(&tk,&gi,0);
   { HRSRC r=FindResourceW(0,MAKEINTRESOURCEW(11),(LPCWSTR)RT_RCDATA); IStream*s=SHCreateMemStream((BYTE*)LockResource(LoadResource(0,r)),SizeofResource(0,r)); if(s)icon=Image::FromStream(s); }
@@ -152,7 +181,7 @@ int WINAPI wWinMain(HINSTANCE hi,HINSTANCE,PWSTR,int){
   for(int i=1;i<5;i++)for(int f=1,again=1;again;f++){ again=0; for(int j=0;j<i;j++)if(fk[j]==fk[i])again=1; if(again)fk[i]=(fk[i]+0)%12+1; }
   HDC dc=GetDC(0); D=GetDeviceCaps(dc,LOGPIXELSX); ReleaseDC(0,dc);
   WNDCLASSEXW w={sizeof w}; w.lpfnWndProc=wp; w.hInstance=hi; w.lpszClassName=L"KingdomAltin"; w.hIcon=(HICON)LoadImageW(hi,MAKEINTRESOURCEW(1),IMAGE_ICON,MulDiv(32,D,96),MulDiv(32,D,96),0); w.hIconSm=(HICON)LoadImageW(hi,MAKEINTRESOURCEW(1),IMAGE_ICON,MulDiv(16,D,96),MulDiv(16,D,96),0); RegisterClassExW(&w);
-  DWORD sty=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX; win=CreateWindowW(L"KingdomAltin",L"Kingdom Altın",sty,CW_USEDEFAULT,CW_USEDEFAULT,400,300,0,0,hi,0);
+  DWORD sty=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX; win=CreateWindowW(L"KingdomAltin",L"Kingdom Two Crowns Trainer",sty,CW_USEDEFAULT,CW_USEDEFAULT,400,300,0,0,hi,0);
   { typedef UINT(WINAPI*G)(HWND); typedef BOOL(WINAPI*A)(LPRECT,DWORD,BOOL,DWORD,UINT); HMODULE u=GetModuleHandleW(L"user32.dll"); G g=(G)(void*)GetProcAddress(u,"GetDpiForWindow"); A a=(A)(void*)GetProcAddress(u,"AdjustWindowRectExForDpi"); if(g&&g(win))D=g(win);
     RECT r={0,0,MulDiv(W0,D,96),MulDiv(H0,D,96)}; if(!a||!a(&r,sty,0,0,D))AdjustWindowRect(&r,sty,0); SetWindowPos(win,0,0,0,r.right-r.left,r.bottom-r.top,SWP_NOMOVE|SWP_NOZORDER); }
   if(HMODULE dw=LoadLibraryW(L"dwmapi.dll")){ typedef HRESULT(WINAPI*F)(HWND,DWORD,LPCVOID,DWORD); F f=(F)(void*)GetProcAddress(dw,"DwmSetWindowAttribute"); if(f){BOOL t=1;f(win,20,&t,4);COLORREF c=RGB(17,26,33);f(win,35,&c,4);} }

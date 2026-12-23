@@ -9,11 +9,11 @@
 FILEVERSION 1,5,0,0
 BEGIN
  BLOCK "StringFileInfo" BEGIN BLOCK "041F04B0" BEGIN
-  VALUE "FileDescription", "Kingdom Two Crowns altin ve elmas trainer"
+  VALUE "FileDescription", "Kingdom Two Crowns Trainer"
   VALUE "FileVersion", "1.5"
   VALUE "CompanyName", "Pop Marley"
   VALUE "LegalCopyright", "Pop Marley"
-  VALUE "ProductName", "Kingdom Altin"
+  VALUE "ProductName", "Kingdom Two Crowns Trainer"
  END END
  BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x041F, 1200 END
 END
